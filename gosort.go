@@ -21,7 +21,15 @@ func ChunkCount(n int) int {
 	if n <= 0 {
 		return 4
 	}
+	// start from the float square root, then fix it with whole numbers
+	// because float rounding can be off by one for big n
 	k := int(math.Sqrt(float64(n)))
+	for k*k < n {
+		k++
+	}
+	for k > 1 && (k-1)*(k-1) >= n {
+		k--
+	}
 	if k < 4 {
 		return 4
 	}
@@ -36,14 +44,16 @@ func SplitChunks(nums []int, k int) [][]int {
 	}
 	chunks := make([][]int, 0, k)
 	size := len(nums) / k
-	extra := len(nums) % k
+	extra := len(nums) % k // this many chunks get one more number
 	start := 0
 	for i := 0; i < k; i++ {
 		length := size
 		if i < extra {
 			length++
 		}
-		chunk := nums[start : start+length]
+		// copy the numbers so chunks never share memory with nums
+		chunk := make([]int, length)
+		copy(chunk, nums[start:start+length])
 		chunks = append(chunks, chunk)
 		start += length
 	}
@@ -64,6 +74,7 @@ func MergeTwo(a, b []int) []int {
 			i++
 		}
 	}
+	// one of them is used up, add what is left of the other
 	result = append(result, a[i:]...)
 	result = append(result, b[j:]...)
 	return result
@@ -74,6 +85,8 @@ func MergeAll(chunks [][]int) []int {
 	if len(chunks) == 0 {
 		return []int{}
 	}
+	// merging pairs round after round is a lot faster than adding chunk
+	// after chunk to one big slice, which copies the big slice every time
 	current := make([][]int, len(chunks))
 	copy(current, chunks)
 	for len(current) > 1 {
@@ -93,8 +106,8 @@ func MergeAll(chunks [][]int) []int {
 func SortChunks(chunks [][]int, sortFn func([]int)) {
 	var wg sync.WaitGroup
 	for _, chunk := range chunks {
+		wg.Add(1) // before the goroutine starts, not inside it
 		go func(c []int) {
-			wg.Add(1)
 			defer wg.Done()
 			sortFn(c)
 		}(chunk)
@@ -105,7 +118,7 @@ func SortChunks(chunks [][]int, sortFn func([]int)) {
 // ConcurrentSort puts it all together and does not change nums.
 func ConcurrentSort(nums []int) []int {
 	k := ChunkCount(len(nums))
-	chunks := SplitChunks(nums, k)
+	chunks := SplitChunks(nums, k) // these are copies, so nums is safe
 	SortChunks(chunks, SortChunk)
 	return MergeAll(chunks)
 }
