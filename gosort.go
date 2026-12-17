@@ -99,7 +99,8 @@ func MergeAll(chunks [][]int) []int {
 		}
 		current = next
 	}
-	return current[0]
+	// merge with nothing to get a copy, so the result is never one of the inputs
+	return MergeTwo(current[0], nil)
 }
 
 // SortChunks sorts every chunk in its own goroutine and waits for all of them.
@@ -124,15 +125,17 @@ func ConcurrentSort(nums []int) []int {
 }
 
 // ParseNumbers reads one integer per line.
+// Blank lines are skipped but still counted for the line number.
 func ParseNumbers(text string) ([]int, error) {
 	numbers := []int{}
 	for i, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
 		if line == "" {
 			continue
 		}
-		n, err := strconv.Atoi(strings.TrimSpace(line))
+		n, err := strconv.Atoi(line)
 		if err != nil {
-			return nil, fmt.Errorf("line %d: invalid integer %q", i, line)
+			return nil, fmt.Errorf("line %d: invalid integer %q", i+1, line)
 		}
 		numbers = append(numbers, n)
 	}
